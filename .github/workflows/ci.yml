@@ -57,10 +57,17 @@ jobs:
       - name: Install n8n's tools without running package scripts
         run: >-
           npm install --no-save --no-audit --no-fund --ignore-scripts
-          @n8n/node-cli@0.53.4 eslint@9.39.4 typescript@5.9.3 n8n-workflow@2.16.0 @types/node@22
+          @n8n/node-cli@1.7.4 eslint@9.39.4 typescript@5.9.3 n8n-workflow@3.7.3 @types/node@22
 
       - name: Lint with n8n's rules
         run: npx --no-install n8n-node lint
+
+      # The scanner n8n runs on a submission, pointed at this folder. Its lint warnings do not fail a
+      # scan, but a reviewer sees them, so they fail here, before anything is published.
+      - name: Scan with n8n's scanner and allow no warnings
+        run: |
+          npx --yes @n8n/scan-community-package@1.9.0 . --output "$RUNNER_TEMP/scan.json"
+          jq -e '.status == "passed" and .warnings == []' "$RUNNER_TEMP/scan.json"
 
       - name: Type-check against the real n8n-workflow
         run: npx --no-install tsc --noEmit -p tsconfig.json

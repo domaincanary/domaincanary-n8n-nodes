@@ -278,9 +278,11 @@ Deno.test("the build keeps n8n-workflow external and copies the codex and icon",
 Deno.test("the codex file names the package and uses n8n's categories", async () => {
   const codex = JSON.parse(await read("DomainCanary.node.json", NODE_DIR));
   const pkg = await manifest();
-  assertEquals(codex.node, pkg.name);
-  assertEquals(codex.codexVersion, "1.0");
   const source = await read("DomainCanary.node.ts", NODE_DIR);
+  // n8n wants the package name and the node's own name, joined by a dot.
+  const nodeName = source.match(/^\s+name: "(\w+)",$/m)?.[1];
+  assertEquals(codex.node, `${pkg.name}.${nodeName}`);
+  assertEquals(codex.codexVersion, "1.0");
   const version = source.match(/^\s+version: (\d+),$/m)?.[1];
   assertEquals(codex.nodeVersion, `${version}.0`);
   const allowed = [
@@ -347,18 +349,20 @@ Deno.test("the publish workflow publishes from GitHub Actions with provenance", 
   assert(publish.includes("id-token: write"), "provenance needs an OIDC token");
   assert(publish.includes("npm publish --provenance --access public"));
   assert(publish.includes("tags:"), "publishing starts from a version tag");
-  // The scanner exits 0 on a rejection, so the step must read its verdict, not its exit status.
   assert(
     publish.includes('"@domaincanary/n8n-nodes-domaincanary@${GITHUB_REF_NAME}"'),
     "scan the tagged version",
   );
-  assert(publish.includes('grep -qF "Package $spec has passed all security checks" scan.log'));
-  assert(publish.includes('grep -q "has failed security checks" scan.log'));
-  assert(!/if npx [^\n]*scan-community-package/.test(publish), "an exit status is no verdict");
+  // The scanner exits 0 for a pass and 2 for a rejection. Older ones exited 0 for both.
+  const scanner = publish.match(/scan-community-package@(\d+)\.\S+ "\$spec" .*\|\| code=\$\?/);
+  assert(Number(scanner?.[1]) >= 1, "the scan step needs a scanner with a truthful exit status");
+  assert(publish.includes('if [ "$code" -eq 0 ]; then'));
+  assert(publish.includes('if [ "$code" -eq 2 ]'));
   // The token is granted to the publish job alone, never to a job that installs packages.
   assertEquals(publish.match(/id-token: write/g)?.length, 1);
   const ci = await read(".github/workflows/ci.yml");
   assert(!ci.includes("id-token"), "CI installs n8n's linter and must not hold a publish token");
+  assert(ci.includes(".warnings == []"), "a scanner warning must stop a release");
   assert(ci.includes("--ignore-scripts"), "CI installs packages without running their scripts");
 });
 

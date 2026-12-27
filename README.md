@@ -1,15 +1,17 @@
 # @domaincanary/n8n-nodes-domaincanary
 
-Check a domain's email authentication from an n8n workflow. The DomainCanary node reads the domain's
-DMARC, SPF and DKIM records and finds out where its DMARC reports go. It also checks the MX records,
-a blocklist, MTA-STS, TLS-RPT and BIMI.
+Check a domain's email authentication from an n8n workflow. The
+[DomainCanary](https://domaincanary.com) node reads the domain's DMARC, SPF and DKIM records and
+finds out where its DMARC reports go. It also checks the MX records, a blocklist, MTA-STS, TLS-RPT
+and BIMI.
 
 You get every problem back, worst first. When one record fixes a problem, you also get that record
 to publish.
 
 The node runs the same check as the free
-[email health check](https://domaincanary.com/tools/checkup) on domaincanary.com. It needs no
-account and no API key, so there's no credential to set up.
+[email health check](https://domaincanary.com/tools/checkup) on
+[domaincanary.com](https://domaincanary.com). It needs no account and no API key, so there's no
+credential to set up.
 
 ## Install
 
@@ -23,7 +25,7 @@ npm install @domaincanary/n8n-nodes-domaincanary
 ```
 
 Restart n8n after a command-line install. The n8n docs cover
-[installing community nodes](https://docs.n8n.io/integrations/community-nodes/installation/).
+[installing community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management).
 
 ## Check domain
 
@@ -69,7 +71,7 @@ This is part of the item for example.com:
     {
       "check": "dmarc",
       "level": "warn",
-      "message": "No rua= tag, so no aggregate reports are sent anywhere: you are blind to who is sending as your domain and to what is failing."
+      "message": "No rua= tag, so receivers send no reports."
     }
   ],
   "checks": {
@@ -145,8 +147,8 @@ against the real `n8n-workflow` with `tsc`.
 3. Tag the commit with the bare version and push the tag:
 
    ```sh
-   git tag 0.1.1
-   git push origin 0.1.1
+   git tag 0.1.2
+   git push origin 0.1.2
    ```
 
 Pushing the tag starts `.github/workflows/publish.yml`. That workflow runs CI again and publishes to
@@ -155,6 +157,7 @@ comment at the top of publish.yml covers the npm setup, including the very first
 
 ## Version history
 
+- 0.1.2: the codex file names the node the way n8n expects. The node itself works the same.
 - 0.1.1: the first release, with the Check domain action.
 
 ## Licence

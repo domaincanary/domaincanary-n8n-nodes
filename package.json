@@ -1,6 +1,6 @@
 {
   "name": "@domaincanary/n8n-nodes-domaincanary",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Check a domain's DMARC, SPF and DKIM records from n8n and get a list of what to fix.",
   "license": "MIT",
   "homepage": "https://domaincanary.com",
