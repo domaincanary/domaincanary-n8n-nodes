@@ -1,6 +1,6 @@
 {
-  "name": "n8n-nodes-domaincanary",
-  "version": "0.1.0",
+  "name": "@domaincanary/n8n-nodes-domaincanary",
+  "version": "0.1.1",
   "description": "Check a domain's DMARC, SPF and DKIM records from n8n and get a list of what to fix.",
   "license": "MIT",
   "homepage": "https://domaincanary.com",
@@ -20,10 +20,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/domaincanary/n8n-nodes-domaincanary.git"
+    "url": "git+https://github.com/domaincanary/domaincanary-n8n-nodes.git"
   },
   "bugs": {
-    "url": "https://github.com/domaincanary/n8n-nodes-domaincanary/issues"
+    "url": "https://github.com/domaincanary/domaincanary-n8n-nodes/issues"
   },
   "files": [
     "dist"

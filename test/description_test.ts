@@ -236,7 +236,7 @@ Deno.test("panel copy follows n8n's casing and full-stop rules", () => {
 Deno.test("the manifest meets n8n's community node rules", async () => {
   const pkg = await manifest();
   assertMatch(String(pkg.name), /^(@[a-z0-9-]+\/)?n8n-nodes-[a-z0-9-]+$/);
-  assertEquals(pkg.name, "n8n-nodes-domaincanary");
+  assertEquals(pkg.name, "@domaincanary/n8n-nodes-domaincanary");
   assertEquals(pkg.version, PACKAGE_VERSION);
   assert((pkg.keywords as string[]).includes("n8n-community-node-package"));
   assertEquals(pkg.license, "MIT");
@@ -245,7 +245,7 @@ Deno.test("the manifest meets n8n's community node rules", async () => {
   const author = pkg.author as Record<string, string>;
   assert(author.name?.trim() && author.email?.includes("@"), "author needs a name and an email");
   const repository = pkg.repository as Record<string, string>;
-  assertEquals(repository.url, "git+https://github.com/domaincanary/n8n-nodes-domaincanary.git");
+  assertEquals(repository.url, "git+https://github.com/domaincanary/domaincanary-n8n-nodes.git");
   // Verified nodes may not have runtime dependencies, and n8n itself provides n8n-workflow.
   assertEquals(pkg.dependencies, undefined);
   assertEquals(pkg.peerDependencies, { "n8n-workflow": "*" });
@@ -349,7 +349,7 @@ Deno.test("the publish workflow publishes from GitHub Actions with provenance", 
   assert(publish.includes("tags:"), "publishing starts from a version tag");
   // The scanner exits 0 on a rejection, so the step must read its verdict, not its exit status.
   assert(
-    publish.includes('"n8n-nodes-domaincanary@${GITHUB_REF_NAME}"'),
+    publish.includes('"@domaincanary/n8n-nodes-domaincanary@${GITHUB_REF_NAME}"'),
     "scan the tagged version",
   );
   assert(publish.includes('grep -qF "Package $spec has passed all security checks" scan.log'));

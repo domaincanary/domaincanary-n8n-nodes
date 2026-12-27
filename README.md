@@ -1,4 +1,4 @@
-# n8n-nodes-domaincanary
+# @domaincanary/n8n-nodes-domaincanary
 
 Check a domain's email authentication from an n8n workflow. The DomainCanary node reads the domain's
 DMARC, SPF and DKIM records and finds out where its DMARC reports go. It also checks the MX records,
@@ -13,13 +13,13 @@ account and no API key, so there's no credential to set up.
 
 ## Install
 
-In n8n, open **Settings**, then **Community nodes**, and install `n8n-nodes-domaincanary`. Then
-search the nodes panel for DomainCanary.
+In n8n, open **Settings**, then **Community nodes**, and install
+`@domaincanary/n8n-nodes-domaincanary`. Then search the nodes panel for DomainCanary.
 
 If you host n8n yourself, you can also install the package with npm in your n8n folder:
 
 ```sh
-npm install n8n-nodes-domaincanary
+npm install @domaincanary/n8n-nodes-domaincanary
 ```
 
 Restart n8n after a command-line install. The n8n docs cover
@@ -145,8 +145,8 @@ against the real `n8n-workflow` with `tsc`.
 3. Tag the commit with the bare version and push the tag:
 
    ```sh
-   git tag 0.1.0
-   git push origin 0.1.0
+   git tag 0.1.1
+   git push origin 0.1.1
    ```
 
 Pushing the tag starts `.github/workflows/publish.yml`. That workflow runs CI again and publishes to
@@ -155,7 +155,7 @@ comment at the top of publish.yml covers the npm setup, including the very first
 
 ## Version history
 
-- 0.1.0: the first release, with the Check domain action.
+- 0.1.1: the first release, with the Check domain action.
 
 ## Licence
 

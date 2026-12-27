@@ -12,13 +12,13 @@
  */
 
 /** The package version. A test holds it equal to the version in the package manifest. */
-export const PACKAGE_VERSION = "0.1.0";
+export const PACKAGE_VERSION = "0.1.1";
 
 /** The free API the node calls. It takes no key and no account. */
 export const API_ORIGIN = "https://domaincanary.com";
 
 /** The node's own documentation, on the public repository. */
-export const DOCS_URL = "https://github.com/domaincanary/n8n-nodes-domaincanary#readme";
+export const DOCS_URL = "https://github.com/domaincanary/domaincanary-n8n-nodes#readme";
 
 /** The sentence under the node's name in the nodes panel. */
 export const NODE_SUMMARY = "Check a domain's DMARC, SPF and DKIM records and list what to fix";

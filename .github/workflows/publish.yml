@@ -83,7 +83,7 @@ jobs:
       # metadata found" or "Analysis failed" (a lookup that errored), so only they are retried.
       - name: Scan
         run: |
-          spec="n8n-nodes-domaincanary@${GITHUB_REF_NAME}"
+          spec="@domaincanary/n8n-nodes-domaincanary@${GITHUB_REF_NAME}"
           for attempt in 1 2 3 4 5 6 7 8; do
             npx --yes @n8n/scan-community-package@0.40.0 "$spec" > scan.log 2>&1 || true
             cat scan.log
