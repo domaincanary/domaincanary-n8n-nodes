@@ -1,0 +1,102 @@
+# Publishes the package to npm when a version tag is pushed, as in `git tag 0.1.0`.
+#
+# n8n accepts a verified community node only when npm shows it was published from GitHub Actions
+# with a provenance statement. The publish job below is the one place that can do that. It alone
+# holds the OIDC grant that signs the statement, and it installs nothing from npm before it
+# publishes.
+#
+# One-time setup, on npmjs.com, once the package exists: open its settings, then Publish access,
+# Trusted Publishers, Add a publisher, GitHub Actions, and enter this repository's owner and name
+# and the workflow file name, publish.yml. Under Allowed actions enable direct publishing with
+# npm publish, then save. The default staging permission alone cannot run this workflow.
+#
+# The very first publish happens before the package has settings to open. For that one, create a
+# granular access token on npmjs.com that can publish, save it in this repository as the Actions
+# secret NPM_TOKEN, push the tag, then add the trusted publisher above and delete the secret.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - "*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to npm with provenance
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Check the tag matches the package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but package.json says $version." >&2
+            exit 1
+          fi
+
+      - run: deno task build
+
+      - name: Publish
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            printf '%s\n' '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$RUNNER_TEMP/publish.npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/publish.npmrc"
+          fi
+          npm publish --provenance --access public --ignore-scripts
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  scan:
+    name: Run n8n's scanner on the published package
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      npm_config_ignore_scripts: "true"
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      # n8n's scanner prints its verdict and exits 0 either way, so the step reads the verdict.
+      # A pass ends the step. A rejection fails it at once. The registry can take a minute or two
+      # to serve a new version and its provenance, and those misses show up as "No package
+      # metadata found" or "Analysis failed" (a lookup that errored), so only they are retried.
+      - name: Scan
+        run: |
+          spec="n8n-nodes-domaincanary@${GITHUB_REF_NAME}"
+          for attempt in 1 2 3 4 5 6 7 8; do
+            npx --yes @n8n/scan-community-package@0.40.0 "$spec" > scan.log 2>&1 || true
+            cat scan.log
+            if grep -qF "Package $spec has passed all security checks" scan.log; then
+              exit 0
+            fi
+            if grep -q "has failed security checks" scan.log \
+              && ! grep -q -E "No package metadata found for version|Reason: Analysis failed:" scan.log; then
+              echo "n8n's scanner rejected $spec." >&2
+              exit 1
+            fi
+            echo "The scan of $spec did not finish (attempt $attempt). Trying again in 30 seconds."
+            sleep 30
+          done
+          echo "The scan of $spec never finished." >&2
+          exit 1

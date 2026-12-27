@@ -1,0 +1,20 @@
+{
+  // Used by CI only, to type-check the node against the real n8n-workflow package. The build is
+  // Deno's (deno.json), so tsc emits nothing here.
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "es2022",
+    "lib": ["es2022"],
+    "noImplicitAny": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "strictNullChecks": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
+  },
+  "include": ["nodes/**/*.ts"]
+}

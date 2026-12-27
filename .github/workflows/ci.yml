@@ -1,0 +1,73 @@
+# Checks every push and pull request, and runs again before each publish (publish.yml calls it).
+#
+# The deno job is the package's own toolchain: format, lint, type-check, test and build, with no
+# npm install. The n8n job installs n8n's linter and the real n8n-workflow types, with package
+# scripts turned off, and holds the node to the same checks n8n runs on a submission. Neither job
+# can publish: the npm token and the OIDC grant live only in publish.yml's publish job.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deno:
+    name: Deno format, lint, check, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - run: deno fmt --check
+      - run: deno lint
+      - run: deno task check
+      - run: deno task test
+      - run: deno task build
+
+  n8n:
+    name: n8n linter, tsc and a load test
+    runs-on: ubuntu-latest
+    env:
+      npm_config_ignore_scripts: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      # Built before node_modules exists, so the bundle is the same one the deno job and the
+      # publish job make.
+      - run: deno task build
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install n8n's tools without running package scripts
+        run: >-
+          npm install --no-save --no-audit --no-fund --ignore-scripts
+          @n8n/node-cli@0.53.4 eslint@9.39.4 typescript@5.9.3 n8n-workflow@2.16.0 @types/node@22
+
+      - name: Lint with n8n's rules
+        run: npx --no-install n8n-node lint
+
+      - name: Type-check against the real n8n-workflow
+        run: npx --no-install tsc --noEmit -p tsconfig.json
+
+      - name: Load the built node the way n8n does
+        run: >-
+          node -e "const { DomainCanary } = require('./dist/nodes/DomainCanary/DomainCanary.node.js');
+          const d = new DomainCanary().description;
+          if (d.name !== 'domainCanary' || d.inputs[0] !== 'main') process.exit(1);
+          console.log(d.displayName, 'version', d.version, 'loads');"

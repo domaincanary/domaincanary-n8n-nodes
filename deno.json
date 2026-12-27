@@ -1,0 +1,20 @@
+{
+  // Deno builds, checks and tests this package; no npm install is needed for any of it.
+  // CI also runs n8n's own linter and tsc against the real n8n-workflow (.github/workflows/ci.yml).
+  "tasks": {
+    "check": "deno check nodes test",
+    "test": "deno test --no-prompt --allow-read=.",
+    // One CommonJS file per node, as n8n loads them, with n8n-workflow left for n8n to provide.
+    "build": "rm -rf dist && deno bundle --quiet --format cjs --platform deno --external n8n-workflow -o dist/nodes/DomainCanary/DomainCanary.node.js nodes/DomainCanary/DomainCanary.node.ts && cp nodes/DomainCanary/DomainCanary.node.json nodes/DomainCanary/domaincanary.svg dist/nodes/DomainCanary/"
+  },
+  "imports": {
+    "n8n-workflow": "./test/n8n_workflow_stub.ts"
+  },
+  "test": { "include": ["test/"] },
+  // Deno would otherwise type-check nodes/ under tsconfig.json, which is tsc's (Node types, no
+  // Deno ones). These are Deno's defaults.
+  "compilerOptions": { "lib": ["deno.window"] },
+  // n8n's linter refuses eslint.config.mjs unless it matches n8n's template, single quotes included.
+  "fmt": { "lineWidth": 100, "exclude": ["eslint.config.mjs"] },
+  "exclude": ["dist/", "node_modules/"]
+}

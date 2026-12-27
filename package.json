@@ -1,0 +1,41 @@
+{
+  "name": "n8n-nodes-domaincanary",
+  "version": "0.1.0",
+  "description": "Check a domain's DMARC, SPF and DKIM records from n8n and get a list of what to fix.",
+  "license": "MIT",
+  "homepage": "https://domaincanary.com",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "dmarc",
+    "spf",
+    "dkim",
+    "email authentication",
+    "email deliverability"
+  ],
+  "author": {
+    "name": "DomainCanary",
+    "email": "contact@domaincanary.com",
+    "url": "https://domaincanary.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/domaincanary/n8n-nodes-domaincanary.git"
+  },
+  "bugs": {
+    "url": "https://github.com/domaincanary/n8n-nodes-domaincanary/issues"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "nodes": [
+      "dist/nodes/DomainCanary/DomainCanary.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
