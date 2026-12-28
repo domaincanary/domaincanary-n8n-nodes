@@ -12,7 +12,7 @@
  */
 
 /** The package version. A test holds it equal to the version in the package manifest. */
-export const PACKAGE_VERSION = "0.1.1";
+export const PACKAGE_VERSION = "0.1.2";
 
 /** The free API the node calls. It takes no key and no account. */
 export const API_ORIGIN = "https://domaincanary.com";

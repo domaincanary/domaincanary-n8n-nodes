@@ -1,5 +1,5 @@
 {
-  "node": "@domaincanary/n8n-nodes-domaincanary",
+  "node": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
   "nodeVersion": "1.0",
   "codexVersion": "1.0",
   "categories": ["Utility", "Development"],

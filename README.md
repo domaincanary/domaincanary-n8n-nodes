@@ -1,29 +1,34 @@
 # @domaincanary/n8n-nodes-domaincanary
 
-Check a domain's email authentication from an n8n workflow. The DomainCanary node reads the domain's
-DMARC, SPF and DKIM records and finds out where its DMARC reports go. It also checks the MX records,
-a blocklist, MTA-STS, TLS-RPT and BIMI.
+Check a domain's email authentication from an n8n workflow. The
+[DomainCanary](https://domaincanary.com) node reads the domain's DMARC, SPF and DKIM records and
+finds out where its DMARC reports go. It also checks the MX records, a blocklist, MTA-STS, TLS-RPT
+and BIMI.
 
 You get every problem back, worst first. When one record fixes a problem, you also get that record
 to publish.
 
 The node runs the same check as the free
-[email health check](https://domaincanary.com/tools/checkup) on domaincanary.com. It needs no
-account and no API key, so there's no credential to set up.
+[email health check](https://domaincanary.com/tools/checkup) on
+[domaincanary.com](https://domaincanary.com). It needs no account and no API key, so there's no
+credential to set up.
 
 ## Install
 
-In n8n, open **Settings**, then **Community nodes**, and install
-`@domaincanary/n8n-nodes-domaincanary`. Then search the nodes panel for DomainCanary.
+If you host n8n yourself, open **Settings**, then **Community nodes**, and install
+`@domaincanary/n8n-nodes-domaincanary`. Then search the nodes panel for DomainCanary. n8n Cloud
+offers only the community nodes that n8n has verified.
 
-If you host n8n yourself, you can also install the package with npm in your n8n folder:
+On your own server, you can also install the package from the command line:
 
 ```sh
+mkdir -p ~/.n8n/nodes
+cd ~/.n8n/nodes
 npm install @domaincanary/n8n-nodes-domaincanary
 ```
 
 Restart n8n after a command-line install. The n8n docs cover
-[installing community nodes](https://docs.n8n.io/integrations/community-nodes/installation/).
+[installing community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management).
 
 ## Check domain
 
@@ -31,8 +36,9 @@ The node's action is **Check domain**. Type a domain into the **Domain** field, 
 earlier node with an expression such as `{{ $json.domain }}`.
 
 If you paste an email address or a web address, the node checks the domain in it. For
-`support@example.com`, `https://www.example.com/pricing` or `Service Desk <support@example.com>`, it
-checks example.com. The node sends only the domain, never the rest of the address.
+`support@example.com`, `https://example.com/pricing` or `Service Desk <support@example.com>`, it
+checks example.com. It checks a subdomain such as www.example.com as its own domain, so leave off
+the `www.` to check the main one. The node sends only the domain, never the rest of the address.
 
 The node also works as a tool for an AI Agent node, so an agent can check a domain when a
 conversation needs it.
@@ -48,7 +54,7 @@ Each check returns an item with these fields:
 | `complete`           | `false` when a DNS lookup didn't finish. An empty `issues` list means nothing then, so check again.                                                                  |
 | `issues`             | Every error and warning, worst first. Each has `check`, `level` (`error` or `warn`) and `message`, and a `fix` with the record to publish when one record fixes it.  |
 | `checks`             | One entry per check (`dmarc`, `spf`, `dkim`, `reports`, `mx`, `blocklists`, `mta-sts`, `tls-rpt`, `bimi`), each with a `status`, a `summary` and the record it read. |
-| `blocklists_checked` | The blocklists the check looked the domain up on.                                                                                                                    |
+| `blocklists_checked` | The blocklists the check uses. When there was no address to look up, `blocklists` has the status `unknown`.                                                          |
 
 `status` is `ok`, `warn`, `error` or `unknown`. A domain that takes no mail (a null MX record) has
 no `mta-sts` or `tls-rpt` entry.
@@ -69,7 +75,7 @@ This is part of the item for example.com:
     {
       "check": "dmarc",
       "level": "warn",
-      "message": "No rua= tag, so no aggregate reports are sent anywhere: you are blind to who is sending as your domain and to what is failing."
+      "message": "No rua= tag, so receivers send no reports."
     }
   ],
   "checks": {
@@ -145,8 +151,8 @@ against the real `n8n-workflow` with `tsc`.
 3. Tag the commit with the bare version and push the tag:
 
    ```sh
-   git tag 0.1.1
-   git push origin 0.1.1
+   git tag 0.1.2
+   git push origin 0.1.2
    ```
 
 Pushing the tag starts `.github/workflows/publish.yml`. That workflow runs CI again and publishes to
@@ -155,6 +161,7 @@ comment at the top of publish.yml covers the npm setup, including the very first
 
 ## Version history
 
+- 0.1.2: the codex file names the node the way n8n expects. The node itself works the same.
 - 0.1.1: the first release, with the Check domain action.
 
 ## Licence
