@@ -1,0 +1,199 @@
+{
+  "name": "Check a proposed SPF change",
+  "nodes": [
+    {
+      "name": "Start check",
+      "id": "ebc2aed4-9e2b-45bf-8d9b-f8097e2ac464",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "name": "Check an SPF change",
+      "id": "c7d5f9a9-6d3d-437b-b10d-7430c24dc8d6",
+      "type": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "domain",
+        "operation": "spfPreflight",
+        "domain": "example.com",
+        "record": "v=spf1 ip4:192.0.2.1 -all"
+      },
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "name": "Did the check fail?",
+      "id": "0461474c-231c-4c89-a416-ca9fcf465ba4",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7befaed2-e416-4da3-976e-3c4366b7f2da",
+              "leftValue": "={{ $json.verdict === 'fail' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "name": "Stop and fix errors",
+      "id": "37229ea0-6007-4a10-9bfd-b7139874fb9a",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorMessage": "={{ $json.findings.map(f => f.text).join(' ') }}"
+      },
+      "position": [
+        750,
+        200
+      ]
+    },
+    {
+      "name": "Are there warnings?",
+      "id": "c6781121-92d4-4564-a7a6-a72372c72279",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2853ceee-3435-44e1-9b01-e46526e328e9",
+              "leftValue": "={{ $json.verdict === 'warn' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        750,
+        400
+      ]
+    },
+    {
+      "name": "Review findings before publishing",
+      "id": "761c109b-e950-453f-a08a-09e0b51588a6",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "name": "Passed or unchanged",
+      "id": "cb894011-a4ee-4ff7-a5d5-c6456c08ae8a",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        1000,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Start check": {
+      "main": [
+        [
+          {
+            "node": "Check an SPF change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check an SPF change": {
+      "main": [
+        [
+          {
+            "node": "Did the check fail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the check fail?": {
+      "main": [
+        [
+          {
+            "node": "Stop and fix errors",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Are there warnings?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are there warnings?": {
+      "main": [
+        [
+          {
+            "node": "Review findings before publishing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Passed or unchanged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

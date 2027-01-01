@@ -1,48 +1,19 @@
-/**
- * What the DomainCanary node shows in n8n and the one request it sends.
- *
- * The node is declarative: n8n reads these properties, builds the request from the routing on the
- * selected operation and sends it. The only code that runs is `checkDomainRequest`, which turns
- * whatever the user typed into a bare domain and puts it in the path.
- *
- * This file imports nothing, not even types from n8n-workflow, so its tests run under Deno with no
- * packages installed. The types below are the slice of n8n's own that this file fills in. The
- * node class assigns these values to n8n's real types, so a field that does not fit fails the
- * TypeScript build there.
- */
-
 /** The package version. A test holds it equal to the version in the package manifest. */
-export const PACKAGE_VERSION = "0.1.2";
+export const PACKAGE_VERSION = "0.2.0";
 
-/** The free API the node calls. It takes no key and no account. */
+/** All actions use this origin. */
 export const API_ORIGIN = "https://domaincanary.com";
 
-/** The node's own documentation, on the public repository. */
+/** The node's documentation, on the public repository. */
 export const DOCS_URL = "https://github.com/domaincanary/domaincanary-n8n-nodes#readme";
 
 /** The sentence under the node's name in the nodes panel. */
-export const NODE_SUMMARY = "Check a domain's DMARC, SPF and DKIM records and list what to fix";
+export const NODE_SUMMARY = "Check email authentication, test SPF changes, and manage domains";
 
-/** The message a user sees when the domain field is empty once its expression has run. */
-export const EMPTY_DOMAIN = "Enter a domain to check, as in example.com.";
-
-/** The message a user sees when the field holds no domain. Nothing is sent to the API then. */
-export const NOT_A_DOMAIN = "The Domain field holds no domain, so the node sent nothing to the " +
-  "API. Enter a domain such as example.com, or an email address or a link that contains one.";
-
-/** The part of n8n's execution context that `checkDomainRequest` reads. */
-export interface ParameterReader {
-  getNodeParameter(name: string): unknown;
-}
-
-/** n8n's preSend hook: it gets the request n8n built and returns the one to send. */
-export type PreSend = <T extends { url: string }>(this: ParameterReader, options: T) => Promise<T>;
-
-/** The routing fields this node sets on an operation. */
-export interface Routing {
-  request?: { method?: "GET"; url?: string; qs?: Record<string, string> };
-  send?: { preSend?: PreSend[] };
-}
+export const EMPTY_DOMAIN = "Enter a domain name, like example.com.";
+export const NOT_A_DOMAIN = "Enter a valid domain, email address, or web address.";
+export const KEY_REQUIRED = "Select a DomainCanary API credential with paid access.";
+export const EMPTY_KEY = "Enter your API key in the DomainCanary API credential.";
 
 /** One entry in an options list. */
 export interface PropertyOption {
@@ -50,7 +21,6 @@ export interface PropertyOption {
   value: string;
   action?: string;
   description?: string;
-  routing?: Routing;
 }
 
 /** One field in the node's panel. */
@@ -61,6 +31,7 @@ export interface Property {
   default: string;
   noDataExpression?: boolean;
   required?: boolean;
+  typeOptions?: { rows: number };
   placeholder?: string;
   description?: string;
   options?: PropertyOption[];
@@ -68,7 +39,7 @@ export interface Property {
 }
 
 /**
- * The domain shape the API accepts, the same as its own check: dotted labels ending in a
+ * The domain shape the API accepts, matching the API's check: dotted labels ending in a
  * letters-only or punycode top-level domain.
  */
 const DOMAIN =
@@ -79,7 +50,7 @@ function domainOnly(text: string): string | null {
   const host = text.replace(/\.+$/, "");
   // A character that could start another part of an address means this is not a bare host.
   if (!host || /[\s/?#@:[\]\\%<>"',;]/.test(host)) return null;
-  // The URL parser turns an internationalised name into its punycode form, as DNS stores it.
+  // The URL parser turns an internationalized name into its punycode form, as DNS stores it.
   const url = `http://${host}/`;
   if (!URL.canParse(url)) return null;
   const ascii = new URL(url).hostname;
@@ -115,17 +86,6 @@ export function domainFrom(input: string): string | null {
   return domainOnly(text.split(/[/?#]/, 1)[0].replace(/:\d*$/, ""));
 }
 
-/** Puts the domain from the Domain field into the request path, or stops before sending. */
-export const checkDomainRequest: PreSend = function (options) {
-  const value = this.getNodeParameter("domain");
-  const typed = typeof value === "string" ? value : value == null ? "" : String(value);
-  if (!typed.trim()) return Promise.reject(new Error(EMPTY_DOMAIN));
-  const domain = domainFrom(typed);
-  if (!domain) return Promise.reject(new Error(NOT_A_DOMAIN));
-  options.url = `/c/${encodeURIComponent(domain)}`;
-  return Promise.resolve(options);
-};
-
 /** What every request carries: the API's origin and a name for the node in its logs. */
 export const REQUEST_DEFAULTS = {
   baseURL: API_ORIGIN,
@@ -134,8 +94,6 @@ export const REQUEST_DEFAULTS = {
     "User-Agent": `n8n-nodes-domaincanary/${PACKAGE_VERSION}`,
   },
 };
-
-const ON_CHECK = { show: { resource: ["domain"], operation: ["check"] } };
 
 /** The fields in the node's panel, in the order n8n shows them. */
 export const PROPERTIES: Property[] = [
@@ -155,14 +113,41 @@ export const PROPERTIES: Property[] = [
     displayOptions: { show: { resource: ["domain"] } },
     options: [
       {
+        name: "Add",
+        value: "addDomains",
+        action: "Add domains",
+        description: "Add domains to your DomainCanary account for monitoring on a paid plan",
+      },
+      {
+        name: "Bulk Check",
+        value: "bulkCheck",
+        action: "Bulk check",
+        description: "Check DMARC, SPF, and DKIM for up to 200 domains on a paid plan",
+      },
+      {
         name: "Check",
         value: "check",
         action: "Check domain",
-        description: "Check a domain's email authentication and list what to fix",
-        routing: {
-          request: { method: "GET", url: "/c/", qs: { format: "json" } },
-          send: { preSend: [checkDomainRequest] },
-        },
+        description: "Check a domain's email authentication for free and list what to fix",
+      },
+      {
+        name: "Check an SPF Change",
+        value: "spfPreflight",
+        action: "Check an SPF change",
+        description:
+          "Test an SPF change for free. Add an API key to check senders in your verified domain's recent DMARC reports.",
+      },
+      {
+        name: "Get Records to Publish",
+        value: "getRecords",
+        action: "Get records to publish",
+        description: "Get the DNS records to publish for a monitored domain on a paid plan",
+      },
+      {
+        name: "List",
+        value: "listDomains",
+        action: "List domains",
+        description: "List the domains in the account that owns the API key",
       },
     ],
     default: "check",
@@ -174,8 +159,51 @@ export const PROPERTIES: Property[] = [
     required: true,
     default: "",
     placeholder: "e.g. example.com",
-    description: "The domain to check. If you paste an email address or a web address, the node " +
-      "checks the domain in it.",
-    displayOptions: ON_CHECK,
+    description:
+      "Domain to look up. You can also paste an email address, a mail sender, or a web link.",
+    displayOptions: { show: { operation: ["check", "spfPreflight", "getRecords"] } },
+  },
+  {
+    displayName: "Proposed SPF Record",
+    name: "record",
+    type: "string",
+    required: true,
+    default: "",
+    placeholder: "e.g. v=spf1 include:_spf.google.com -all",
+    description: "Full SPF record to test before you publish it",
+    displayOptions: { show: { operation: ["spfPreflight"] } },
+  },
+  {
+    displayName: "Domains",
+    name: "domains",
+    type: "string",
+    typeOptions: { rows: 4 },
+    required: true,
+    default: "",
+    placeholder: "e.g. example.com, example.org",
+    description:
+      "Enter up to 200 domains separated by commas, spaces, or new lines, or pass an array. Duplicates and any leading www prefix are removed.",
+    displayOptions: { show: { operation: ["bulkCheck"] } },
+  },
+  {
+    displayName: "Domains",
+    name: "domains",
+    type: "string",
+    typeOptions: { rows: 4 },
+    required: true,
+    default: "",
+    placeholder: "e.g. example.com, example.org",
+    description:
+      "Submit up to 100 names at a time. We add domains to your account up to your plan's limit, dropping any leading www prefix.",
+    displayOptions: { show: { operation: ["addDomains"] } },
+  },
+  {
+    displayName: "Group",
+    name: "group",
+    type: "string",
+    default: "",
+    description:
+      "Optional group name on the Business plan and up, up to 80 characters. DomainCanary creates it if it's new.",
+    displayOptions: { show: { operation: ["addDomains"] } },
   },
 ];

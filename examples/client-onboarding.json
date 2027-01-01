@@ -1,0 +1,259 @@
+{
+  "name": "Set up a new client domain",
+  "nodes": [
+    {
+      "name": "Start setup",
+      "id": "28130d08-e7cd-467e-b551-fd204f9171af",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "name": "Add client domain",
+      "id": "b098aef7-188b-4f19-a0d3-33c1bfdd6905",
+      "type": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "domain",
+        "operation": "addDomains",
+        "domains": "example.com",
+        "group": "Example client"
+      },
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "name": "Continue for a new domain",
+      "id": "83898a33-d5a0-42d9-872a-6f233b5a8e6d",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "82794035-b3c1-49f1-baad-3cf7750b652e",
+              "leftValue": "={{ $json.added.length === 1 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "name": "Get records to publish",
+      "id": "8a63906d-7103-41cb-b615-f89f50b9e69f",
+      "type": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "domain",
+        "operation": "getRecords",
+        "domain": "={{ $json.added[0] }}"
+      },
+      "position": [
+        750,
+        300
+      ]
+    },
+    {
+      "name": "Publish records at your DNS provider",
+      "id": "550746f6-8074-4861-8ecc-58b7513c75c7",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "minutes"
+      },
+      "notes": "During this 15-minute pause, check the previous node's output. Publish each waiting record that has a value, and leave live records alone.",
+      "notesInFlow": true,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "name": "Check DNS again",
+      "id": "1fe974e5-c1de-4fcd-93a4-0e50cd1403ec",
+      "type": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "domain",
+        "operation": "getRecords",
+        "domain": "={{ $json.domain }}"
+      },
+      "position": [
+        1250,
+        300
+      ]
+    },
+    {
+      "name": "Are all records live?",
+      "id": "4b65e6a9-e992-4695-9da5-e0b21339c2e8",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5aac4ab3-29cf-4b6e-ae04-61bb57006cc4",
+              "leftValue": "={{ $json.records.length > 0 && $json.records.every(r => r.state === 'live') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1500,
+        300
+      ]
+    },
+    {
+      "name": "Records live",
+      "id": "0cb33c97-d822-4783-be1a-4278f3142446",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        1750,
+        200
+      ]
+    },
+    {
+      "name": "Review DNS and check again",
+      "id": "63ff3691-6a3a-4a3e-a59e-ad84fde6eb73",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        1750,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Start setup": {
+      "main": [
+        [
+          {
+            "node": "Add client domain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add client domain": {
+      "main": [
+        [
+          {
+            "node": "Continue for a new domain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue for a new domain": {
+      "main": [
+        [
+          {
+            "node": "Get records to publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get records to publish": {
+      "main": [
+        [
+          {
+            "node": "Publish records at your DNS provider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish records at your DNS provider": {
+      "main": [
+        [
+          {
+            "node": "Check DNS again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check DNS again": {
+      "main": [
+        [
+          {
+            "node": "Are all records live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are all records live?": {
+      "main": [
+        [
+          {
+            "node": "Records live",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review DNS and check again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

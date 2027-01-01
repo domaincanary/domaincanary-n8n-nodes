@@ -1,0 +1,197 @@
+{
+  "name": "Weekly client DMARC audit in Slack",
+  "nodes": [
+    {
+      "name": "Every Monday",
+      "id": "f1de3a82-f0f7-4126-ba66-605fbd8acfd9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "name": "List domains",
+      "id": "d256e2c4-cfcb-4ae8-ae2d-026975c8f489",
+      "type": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "domain",
+        "operation": "listDomains"
+      },
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "name": "Collect domain names",
+      "id": "e156b31a-0175-4a9a-83fd-35e2b0b189c3",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "parameters": {
+        "aggregate": "aggregateIndividualFields",
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "name"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "name": "Bulk check",
+      "id": "065a0920-dbd2-4171-8ccd-e40c5f8b201c",
+      "type": "@domaincanary/n8n-nodes-domaincanary.domainCanary",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "domain",
+        "operation": "bulkCheck",
+        "domains": "={{ $json.name }}"
+      },
+      "position": [
+        750,
+        300
+      ]
+    },
+    {
+      "name": "Exposed domains or SPF errors",
+      "id": "71a87875-13e7-45bd-9685-251ddbcbd040",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "da7fa54a-21c5-4860-b052-7a05da7ee1f6",
+              "leftValue": "={{ $json.verdict === 'exposed' || $json.spf === 'error' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "name": "Post to Slack",
+      "id": "38beb5c8-6e06-47de-81ad-19e844d6d487",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "={{ $json.domain }} | DMARC {{ $json.dmarcPolicy }} | SPF {{ $json.spf }} | {{ $json.verdict }} {{ $json.notes }}",
+        "otherOptions": {}
+      },
+      "position": [
+        1250,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday": {
+      "main": [
+        [
+          {
+            "node": "List domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List domains": {
+      "main": [
+        [
+          {
+            "node": "Collect domain names",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect domain names": {
+      "main": [
+        [
+          {
+            "node": "Bulk check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bulk check": {
+      "main": [
+        [
+          {
+            "node": "Exposed domains or SPF errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exposed domains or SPF errors": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

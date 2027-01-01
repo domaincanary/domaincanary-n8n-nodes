@@ -16,5 +16,5 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["nodes/**/*.ts"]
+  "include": ["nodes/**/*.ts", "credentials/**/*.ts"]
 }

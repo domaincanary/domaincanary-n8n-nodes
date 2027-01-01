@@ -54,6 +54,12 @@ jobs:
         with:
           node-version: lts/*
 
+      # The local scanner expects npm 11's array from npm pack --json.
+      - name: Use npm 11 for the local scan
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund --ignore-scripts npm@11.21.3
+          echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: Install n8n's tools without running package scripts
         run: >-
           npm install --no-save --no-audit --no-fund --ignore-scripts
@@ -72,9 +78,12 @@ jobs:
       - name: Type-check against the real n8n-workflow
         run: npx --no-install tsc --noEmit -p tsconfig.json
 
-      - name: Load the built node the way n8n does
+      - name: Load the built node and credential the way n8n does
         run: >-
           node -e "const { DomainCanary } = require('./dist/nodes/DomainCanary/DomainCanary.node.js');
           const d = new DomainCanary().description;
           if (d.name !== 'domainCanary' || d.inputs[0] !== 'main') process.exit(1);
-          console.log(d.displayName, 'version', d.version, 'loads');"
+          const { DomainCanaryApi } = require('./dist/credentials/DomainCanaryApi.credentials.js');
+          const credential = new DomainCanaryApi();
+          if (credential.name !== d.credentials[0].name || credential.test.request.url !== '/api/v1/account') process.exit(1);
+          console.log(d.displayName, 'version', d.version, 'and', credential.displayName, 'load');"

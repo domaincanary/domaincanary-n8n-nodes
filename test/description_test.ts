@@ -4,18 +4,14 @@
  * Everything here reads files relative to this one, so the same tests run from the package root
  * (`deno task test`) and from any repository that holds this folder and imports this file.
  */
-import { assert, assertEquals, assertMatch, assertRejects } from "./assert.ts";
+import { assert, assertEquals, assertMatch } from "./assert.ts";
 import {
   API_ORIGIN,
-  checkDomainRequest,
   domainFrom,
-  EMPTY_DOMAIN,
   NODE_SUMMARY,
-  NOT_A_DOMAIN,
   PACKAGE_VERSION,
   PROPERTIES,
   type Property,
-  type PropertyOption,
   REQUEST_DEFAULTS,
 } from "../nodes/DomainCanary/DomainCanaryDescription.ts";
 
@@ -36,9 +32,6 @@ async function manifest(): Promise<Record<string, unknown>> {
   assert(name, "no package.json or package.template.json beside the node");
   return JSON.parse(await read(name));
 }
-
-/** A stand-in for n8n's execution context, holding the Domain field's value. */
-const context = (domain: unknown) => ({ getNodeParameter: () => domain });
 
 Deno.test("domainFrom takes the domain out of what people paste", () => {
   const cases: [string, string][] = [
@@ -112,35 +105,7 @@ Deno.test("domainFrom refuses a value with no whole domain in it, so nothing is 
   for (const input of refused) assertEquals(domainFrom(input), null, input);
 });
 
-Deno.test("the request goes to /c/<domain> and keeps what n8n set", async () => {
-  const options = { url: "/c/", qs: { format: "json" }, method: "GET" as const };
-  const sent = await checkDomainRequest.call(context("Support <support@Example.com>"), options);
-  assertEquals<unknown>(sent, { url: "/c/example.com", qs: { format: "json" }, method: "GET" });
-});
-
-Deno.test("an empty domain stops the node with a message saying what to enter", async () => {
-  for (const value of ["", "   ", null, undefined]) {
-    await assertRejects(
-      () => checkDomainRequest.call(context(value), { url: "/c/" }),
-      Error,
-      EMPTY_DOMAIN,
-    );
-  }
-});
-
-Deno.test("a value with no domain stops the node before anything is sent", async () => {
-  for (const value of ["desk/billing@example", "a%2f..%2fb", "exa mple.com?x", 12345]) {
-    const options = { url: "/c/" };
-    await assertRejects(
-      () => checkDomainRequest.call(context(value), options),
-      Error,
-      NOT_A_DOMAIN,
-    );
-    assertEquals(options.url, "/c/", String(value));
-  }
-});
-
-Deno.test("every request goes to the free API and says which node sent it", () => {
+Deno.test("every request goes to DomainCanary and says which node sent it", () => {
   assertEquals(REQUEST_DEFAULTS.baseURL, API_ORIGIN);
   assertEquals(API_ORIGIN, "https://domaincanary.com");
   assertEquals(REQUEST_DEFAULTS.headers.Accept, "application/json");
@@ -156,12 +121,23 @@ const field = (name: string): Property => {
   return found;
 };
 
-Deno.test("the panel holds one resource, one operation and the domain field", () => {
-  assertEquals(PROPERTIES.map((p) => p.name), ["resource", "operation", "domain"]);
+Deno.test("the panel keeps the original default and describes all six actions", () => {
   const resource = field("resource");
   const operation = field("operation");
   assertEquals(resource.options?.map((o) => o.value), ["domain"]);
-  assertEquals(operation.options?.map((o) => o.value), ["check"]);
+  assertEquals(operation.default, "check");
+  assertEquals(operation.options?.map((o) => o.value).sort(), [
+    "addDomains",
+    "bulkCheck",
+    "check",
+    "getRecords",
+    "listDomains",
+    "spfPreflight",
+  ]);
+  for (const option of operation.options ?? []) assert(option.action && option.description);
+  for (const parameter of PROPERTIES.filter((p) => p.type === "string")) {
+    assert(parameter.description?.trim(), parameter.name);
+  }
   // n8n's linter wants both selectors kept out of expressions, and every default to be an option.
   for (const selector of [resource, operation]) {
     assertEquals(selector.noDataExpression, true, selector.name);
@@ -171,14 +147,7 @@ Deno.test("the panel holds one resource, one operation and the domain field", ()
   assertEquals(domain.type, "string");
   assertEquals(domain.required, true);
   assertEquals(domain.default, "");
-  assertEquals(domain.displayOptions?.show, { resource: ["domain"], operation: ["check"] });
-});
-
-Deno.test("Check domain asks the API for JSON and builds its path from the Domain field", () => {
-  const check = field("operation").options?.[0] as PropertyOption;
-  assertEquals(check.action, "Check domain");
-  assertEquals(check.routing?.request, { method: "GET", url: "/c/", qs: { format: "json" } });
-  assertEquals(check.routing?.send?.preSend, [checkDomainRequest]);
+  assertEquals(domain.displayOptions?.show.operation, ["check", "spfPreflight", "getRecords"]);
 });
 
 /** Every string a user reads in the panel, with where it sits. */
@@ -218,7 +187,7 @@ Deno.test("panel copy follows n8n's casing and full-stop rules", () => {
         assertMatch(sentence, /^[A-Z]/, `${where}: ${text}`);
         for (const word of sentence.split(" ").slice(1)) {
           assert(
-            !/^[A-Z][a-z]+$/.test(word) || ["DomainCanary"].includes(word),
+            !/^[A-Z][a-z]+$/.test(word) || ["DomainCanary", "Business"].includes(word),
             `${where}: "${word}" in ${text}`,
           );
         }
@@ -240,7 +209,7 @@ Deno.test("the manifest meets n8n's community node rules", async () => {
   assertEquals(pkg.version, PACKAGE_VERSION);
   assert((pkg.keywords as string[]).includes("n8n-community-node-package"));
   assertEquals(pkg.license, "MIT");
-  assertEquals(pkg.files, ["dist"]);
+  assertEquals(pkg.files, ["dist", "README.md", "LICENSE"]);
   assertMatch(String(pkg.homepage), /^https:\/\//);
   const author = pkg.author as Record<string, string>;
   assert(author.name?.trim() && author.email?.includes("@"), "author needs a name and an email");
@@ -254,13 +223,15 @@ Deno.test("the manifest meets n8n's community node rules", async () => {
   assertEquals(pkg.scripts, undefined);
   const n8n = pkg.n8n as { n8nNodesApiVersion: number; nodes: string[]; credentials?: string[] };
   assertEquals(n8n.n8nNodesApiVersion, 1);
-  assertEquals(n8n.credentials, undefined);
+  assertEquals(n8n.credentials, ["dist/credentials/DomainCanaryApi.credentials.js"]);
   assertEquals(n8n.nodes, ["dist/nodes/DomainCanary/DomainCanary.node.js"]);
 });
 
-Deno.test("each built node path has a source file under nodes/", async () => {
-  const n8n = (await manifest()).n8n as { nodes: string[] };
-  for (const built of n8n.nodes) {
+Deno.test("each node and credential has source and a build target", async () => {
+  const n8n = (await manifest()).n8n as { nodes: string[]; credentials: string[] };
+  const build = await read("deno.json");
+  for (const built of [...n8n.nodes, ...n8n.credentials]) {
+    assert(build.includes(built));
     const source = built.replace(/^dist\//, "").replace(/\.js$/, ".ts");
     const info = await Deno.stat(new URL(source, ROOT));
     assert(info.isFile, source);
@@ -324,20 +295,24 @@ Deno.test("the node class sets what n8n's linter requires of a description", asy
       "inputs: [NodeConnectionTypes.Main],",
       "outputs: [NodeConnectionTypes.Main],",
       "properties: PROPERTIES,",
-      "requestDefaults: REQUEST_DEFAULTS,",
+      'name: "domainCanaryApi",',
     ]
   ) {
     assert(source.includes(line), line);
   }
-  // No credentials: the free API takes no key.
-  assert(!/^\s+credentials:/m.test(source), "the node must not ask for credentials");
 });
 
 Deno.test("the node reads no environment, files or timers", async () => {
   // n8n refuses these in verified nodes, and n8n Cloud blocks them.
   const banned =
     /\b(process|globalThis|__dirname|__filename|setTimeout|setInterval|require|Deno)\b/;
-  for (const name of ["DomainCanary.node.ts", "DomainCanaryDescription.ts"]) {
+  for (
+    const name of [
+      "DomainCanary.node.ts",
+      "DomainCanaryDescription.ts",
+      "../../credentials/DomainCanaryApi.credentials.ts",
+    ]
+  ) {
     const code = (await read(name, NODE_DIR)).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
     assert(!banned.test(code), `${name}: ${code.match(banned)?.[0]}`);
     assert(!/\bfrom "(?!n8n-workflow"|\.\/)/.test(code), `${name} imports a package`);
@@ -367,8 +342,13 @@ Deno.test("the publish workflow publishes from GitHub Actions with provenance", 
   assert(ci.includes("--ignore-scripts"), "CI installs packages without running their scripts");
 });
 
-Deno.test("the README, licence and copy follow the listing rules", async () => {
+Deno.test("the README, license and copy follow the listing rules", async () => {
   const license = await read("LICENSE");
+  assert(
+    (await read("README.md")).includes(
+      "(https://github.com/domaincanary/domaincanary-n8n-nodes/blob/master/LICENSE)",
+    ),
+  );
   assert(license.startsWith("MIT License"));
   const readme = await read("README.md");
   for (const heading of ["## Install", "## Check domain", "## What you get back", "## Limits"]) {
@@ -397,4 +377,56 @@ Deno.test("no file in the package uses a dash", async () => {
   for (const file of files) {
     assert(!/[\u2013\u2014]/.test(await read(file)), `dash in ${file}`);
   }
+});
+
+Deno.test("examples import with linked steps, valid action parameters and user-supplied credentials", async () => {
+  const type = (await manifest()).name + ".domainCanary";
+  const readme = await read("README.md");
+  const files = (await packageFiles()).filter((name) =>
+    name.startsWith("examples/") && name.endsWith(".json")
+  );
+  assertEquals(files.length, 3);
+  const operations = new Set<string>();
+  for (const file of files) {
+    assert(
+      readme.includes(
+        "(https://github.com/domaincanary/domaincanary-n8n-nodes/blob/master/" + file + ")",
+      ),
+      file,
+    );
+    const flow = JSON.parse(await read(file));
+    assertEquals(flow.active, false);
+    const names = new Set<string>();
+    for (const node of flow.nodes) {
+      assert(!names.has(node.name) && node.id && node.typeVersion && !node.credentials, node.name);
+      names.add(node.name);
+      if (node.type.startsWith("n8n-nodes-base.")) continue;
+      assertEquals(node.type, type);
+      assertEquals(node.typeVersion, 1);
+      const { resource, operation } = node.parameters;
+      assertEquals(resource, "domain");
+      assert(field("operation").options?.some((o) => o.value === operation), operation);
+      operations.add(operation);
+      const shown = PROPERTIES.filter((p) =>
+        !p.displayOptions?.show.operation || p.displayOptions.show.operation.includes(operation)
+      );
+      for (const key of Object.keys(node.parameters)) {
+        assert(shown.some((p) => p.name === key), key);
+      }
+      for (const p of shown) if (p.required) assert(node.parameters[p.name], p.name);
+    }
+    for (const from of Object.keys(flow.connections)) {
+      assert(names.has(from), from);
+      for (const edge of flow.connections[from].main.flat()) {
+        assert(names.has(edge.node), edge.node);
+      }
+    }
+  }
+  assertEquals([...operations].sort(), [
+    "addDomains",
+    "bulkCheck",
+    "getRecords",
+    "listDomains",
+    "spfPreflight",
+  ]);
 });

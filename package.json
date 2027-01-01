@@ -1,7 +1,7 @@
 {
   "name": "@domaincanary/n8n-nodes-domaincanary",
-  "version": "0.1.2",
-  "description": "Check a domain's DMARC, SPF and DKIM records from n8n and get a list of what to fix.",
+  "version": "0.2.0",
+  "description": "Check DMARC, SPF, and DKIM, test SPF changes, and manage monitored domains in DomainCanary from n8n.",
   "license": "MIT",
   "homepage": "https://domaincanary.com",
   "keywords": [
@@ -26,13 +26,18 @@
     "url": "https://github.com/domaincanary/domaincanary-n8n-nodes/issues"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "n8n": {
     "n8nNodesApiVersion": 1,
     "strict": true,
     "nodes": [
       "dist/nodes/DomainCanary/DomainCanary.node.js"
+    ],
+    "credentials": [
+      "dist/credentials/DomainCanaryApi.credentials.js"
     ]
   },
   "peerDependencies": {

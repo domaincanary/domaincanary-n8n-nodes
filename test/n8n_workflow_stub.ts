@@ -2,8 +2,8 @@
  * A stand-in for the n8n-workflow package, so Deno can type-check and load the node class with no
  * npm install. deno.json maps the bare `n8n-workflow` import here.
  *
- * It holds the one value the node uses at run time and the slice of n8n's types the node fills
- * in, written to match n8n-workflow 2.x field for field. The published package resolves the real
+ * It holds the values the node uses at run time and the slice of n8n's types the node fills
+ * in, written to match n8n-workflow 3.x field for field. The published package resolves the real
  * n8n-workflow instead: n8n provides it as a peer dependency, the build keeps it external, and CI
  * type-checks the node against it with tsc.
  */
@@ -40,39 +40,10 @@ export interface IHttpRequestOptions {
   headers?: IDataObject;
   method?: IHttpRequestMethods;
   qs?: IDataObject;
+  body?: IDataObject;
   json?: boolean;
   timeout?: number;
   returnFullResponse?: boolean;
-}
-
-/** n8n's declarative request options: the same as above, with the URL left optional. */
-export type DeclarativeRequestOptions = Omit<IHttpRequestOptions, "url"> & { url?: string };
-
-export interface IExecuteSingleFunctions {
-  getItemIndex(): number;
-  getNodeParameter(
-    parameterName: string,
-    fallbackValue?: unknown,
-    options?: object,
-  ): NodeParameterValue | object;
-}
-
-export type PreSendAction = (
-  this: IExecuteSingleFunctions,
-  requestOptions: IHttpRequestOptions,
-) => Promise<IHttpRequestOptions>;
-
-export interface INodeRequestSend {
-  preSend?: PreSendAction[];
-  paginate?: boolean | string;
-  property?: string;
-  type?: "body" | "query";
-  value?: string;
-}
-
-export interface INodePropertyRouting {
-  request?: DeclarativeRequestOptions;
-  send?: INodeRequestSend;
 }
 
 export interface IDisplayOptions {
@@ -89,7 +60,6 @@ export interface INodePropertyOptions {
   value: string | number | boolean;
   action?: string;
   description?: string;
-  routing?: INodePropertyRouting;
   displayOptions?: IDisplayOptions;
 }
 
@@ -99,13 +69,12 @@ export interface INodeProperties {
   type: NodePropertyTypes;
   default: NodeParameterValue | IDataObject | NodeParameterValue[];
   description?: string;
-  hint?: string;
+  typeOptions?: { password?: boolean; rows?: number };
   displayOptions?: IDisplayOptions;
   options?: Array<INodePropertyOptions | INodeProperties>;
   placeholder?: string;
   noDataExpression?: boolean;
   required?: boolean;
-  routing?: INodePropertyRouting;
 }
 
 export type Themed<T> = T | { light: T; dark: T };
@@ -128,9 +97,50 @@ export interface INodeTypeDescription {
   inputs: NodeConnectionType[];
   outputs: NodeConnectionType[];
   properties: INodeProperties[];
-  requestDefaults?: DeclarativeRequestOptions;
+  credentials?: { name: string; required?: boolean; displayOptions?: IDisplayOptions }[];
 }
 
 export interface INodeType {
   description: INodeTypeDescription;
 }
+
+export interface IAuthenticateGeneric {
+  type: "generic";
+  properties: { headers: Record<string, string> };
+}
+export interface ICredentialTestRequest {
+  request: IHttpRequestOptions;
+}
+export interface ICredentialType {
+  icon?: Icon;
+  name: string;
+  displayName: string;
+  properties: INodeProperties[];
+  authenticate?: IAuthenticateGeneric;
+  test?: ICredentialTestRequest;
+}
+export interface INodeExecutionData {
+  json: IDataObject;
+  pairedItem?: { item: number };
+}
+export interface INode {
+  credentials?: Record<string, { id: string; name: string }>;
+}
+export interface IExecuteFunctions {
+  getInputData(): INodeExecutionData[];
+  getNodeParameter(name: string, index: number, fallback?: unknown): unknown;
+  getNode(): INode;
+  getCredentials(name: string, index: number): Promise<IDataObject>;
+  continueOnFail(): boolean;
+  helpers: {
+    httpRequest(options: IHttpRequestOptions): Promise<IDataObject>;
+    httpRequestWithAuthentication(name: string, options: IHttpRequestOptions): Promise<IDataObject>;
+  };
+}
+export class NodeOperationError extends Error {
+  constructor(_node: INode, error: Error, public context: { itemIndex: number; message?: string }) {
+    super(context.message ?? error.message);
+  }
+}
+
+export class UserError extends Error {}
